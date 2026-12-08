@@ -51,31 +51,16 @@ There are two model types:
 | Mass model | peaks, precursor m/z, charge | 2 |
 | Formula model | peaks, precursor m/z, charge, molecular formula | 3 |
 
-The examples use the SIRIUS (CSI) models with `fp_size=5000`. For other fingerprint types, change the file name and `fp_size` to match.
+The examples use the SIRIUS (CSI) models with `fp_size=5000`. For other fingerprint types, change the file name and pass the matching `fp_size` to `load_model` (default: 5000).
 
 ### Setup
 
 ```python
 import torch
 from matchms.importing import load_from_mgf
-from matchms.filtering import reduce_to_number_of_peaks
-from ms2fp import MS2FP, featurize_spectrum
+from ms2fp import load_model, predict
 
 device = "cuda" if torch.cuda.is_available() else "cpu"
-fp_size = 5000
-
-def load_model(path, cond_dim):
-    model = MS2FP(fp_size=fp_size, cond_dim=cond_dim)
-    model.load_state_dict(torch.load(path, map_location=device))
-    return model.to(device).eval()
-
-def predict(model, spec, mf=None):
-    """Return one probability per fingerprint bit."""
-    spec = reduce_to_number_of_peaks(spec, n_max=60)
-    peaks, cond, pad_mask = featurize_spectrum(spec, mf)
-    with torch.no_grad():
-        logits = model(peaks.to(device), cond.to(device), pad_mask.to(device))[1][0]
-    return torch.sigmoid(logits).cpu().numpy()
 
 # every spectrum needs a precursor m/z and a charge
 spectra = list(load_from_mgf("my_spectra.mgf"))
@@ -84,10 +69,10 @@ spectra = list(load_from_mgf("my_spectra.mgf"))
 ### Mass model
 
 ```python
-mass_model = load_model("ms2_models/ms2fp_mass_csi.pt", cond_dim=2)
+mass_model = load_model("ms2_models/ms2fp_mass_csi.pt", cond_dim=2, device=device)
 
 mass_probs = {
-    spec.get("feature_id"): predict(mass_model, spec)
+    spec.get("feature_id"): predict(mass_model, spec, device=device)
     for spec in spectra
 }
 ```
@@ -95,13 +80,13 @@ mass_probs = {
 ### Formula model
 
 ```python
-formula_model = load_model("ms2_models/ms2fp_formula_csi.pt", cond_dim=3)
+formula_model = load_model("ms2_models/ms2fp_formula_csi.pt", cond_dim=3, device=device)
 
-# feature_id -> neutral molecular formula (e.g. from SIRIUS, MSBuddy, MIST-CF)
+# feature_id -> neutral molecular formula (e.g. from SIRIUS)
 formulas = {"1": "C8H10N4O2", "2": "C9H10ClN5O2"}
 
 formula_probs = {
-    spec.get("feature_id"): predict(formula_model, spec, formulas[spec.get("feature_id")])
+    spec.get("feature_id"): predict(formula_model, spec, formulas[spec.get("feature_id")], device=device)
     for spec in spectra
     if spec.get("feature_id") in formulas
 }

@@ -7,6 +7,9 @@ from rdkit.Chem.rdMolDescriptors import CalcMolFormula
 from molmass import Formula
 import numpy as np
 
+from matchms.importing import load_from_mgf
+from matchms.filtering import reduce_to_number_of_peaks
+
 element_table = {
     "N": 0, "O": 1, "F": 2, "P": 3, "S": 4,
     "Cl": 5, "Br": 6, "I": 7, "C": 8, "H": 9,
@@ -153,3 +156,17 @@ def featurize_mf(mf):
     mf_norm = mf_count / max(mf_count) 
 
     return mf_norm
+
+
+def load_model(path, cond_dim, fp_size=5000, device="cpu"):
+    model = MS2FP(fp_size=fp_size, cond_dim=cond_dim)
+    model.load_state_dict(torch.load(path, map_location=device))
+    return model.to(device).eval()
+
+def predict(model, spec, mf=None, device="cpu"):
+    """Return one probability per fingerprint bit."""
+    spec = reduce_to_number_of_peaks(spec, n_max=60)
+    peaks, cond, pad_mask = featurize_spectrum(spec, mf)
+    with torch.no_grad():
+        logits = model(peaks.to(device), cond.to(device), pad_mask.to(device))[1][0]
+    return torch.sigmoid(logits).cpu().numpy()
