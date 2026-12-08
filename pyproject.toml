@@ -11,7 +11,7 @@ requires-python = ">=3.10"
 dependencies = [
     "joblib==1.5.1",
     "matchms==0.26.2",
-    "molmass==2026.1.8",
+    "molmass==2025.4.14",
     "numpy==1.24.4",
     "pandas==2.3.1",
     "rdkit==2023.9.4",
