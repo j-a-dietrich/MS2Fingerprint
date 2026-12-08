@@ -3,6 +3,14 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
+from rdkit.Chem.rdMolDescriptors import CalcMolFormula
+from molmass import Formula
+import numpy as np
+
+element_table = {
+    "N": 0, "O": 1, "F": 2, "P": 3, "S": 4,
+    "Cl": 5, "Br": 6, "I": 7, "C": 8, "H": 9,
+}
 
 class FourierMZ(nn.Module):
     def __init__(self, n_freq=48, min_wl=0.1, max_wl=2000.0):
@@ -118,3 +126,30 @@ def collate_fn(batch, formula_bits=0):
         pad_mask[i, :n] = False
     return peaks, cond, pad_mask
 
+def featurize_spectrum(spec, mf=None):
+    """Model inputs for one spectrum. Pass mf only for the formula model."""
+    intensities = spec.peaks.intensities / spec.peaks.intensities.max()
+    peaks = torch.stack(
+        [torch.as_tensor(spec.peaks.mz), torch.as_tensor(intensities)],
+        dim=1,
+    )
+    cond = torch.as_tensor(
+        [spec.get("precursor_mz"), spec.get("charge")], dtype=torch.float32
+    )
+    if mf is not None:
+        mf_vec = torch.as_tensor(featurize_mf(mf), dtype=torch.float32)
+        cond = torch.cat([cond, mf_vec])
+
+    return collate_fn([{"peaks": peaks, "cond": cond}])
+
+def featurize_mf(mf):
+    mf = Formula(mf)
+    mf_count = np.zeros(10) 
+    for element, info in mf.composition().items(): 
+        if element not in element_table: 
+            continue 
+        mf_count[element_table[element]] += info.count 
+
+    mf_norm = mf_count / max(mf_count) 
+
+    return mf_norm
