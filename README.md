@@ -18,17 +18,6 @@ MS2Fingerprint predicts chemical fingerprints (of different kinds) from tandem m
 conda create -n MS2FP python=3.10
 conda activate MS2FP
 ```
-
-Install PyTorch:
-
-```bash
-# if CUDA is available
-pip install torch==2.7.1+cu118 --index-url https://download.pytorch.org/whl/cu118
-
-# if no CUDA
-pip install torch==2.7.1
-```
-
 Install MS2Fingerprint:
 
 ```bash
@@ -37,10 +26,10 @@ cd MS2Fingerprint
 pip install -e .
 ```
 
-Then download the fingerprint model you want from Zenodo and place it in `ms2_models/`:
+Then download the fingerprint model you want from Zenodo (https://zenodo.org/records/24970820) and place it in `ms2_models/`: 
 - SIRIUS fingerprint model
-- MACCS fingerprint model
-- Morgan fingerprint (radius 2, 2048 bits) model
+- MACCS fingerprint model (named tox21)
+- Morgan fingerprint (radius 2, 2048 bits) model (named either massspecgym or spectraverse)
 
 # 🚀 Quickstart
 
