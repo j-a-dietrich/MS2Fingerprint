@@ -15,7 +15,7 @@ MS2Fingerprint predicts chemical fingerprints (of different kinds) from tandem m
 # 🛠 Installation
 
 ```bash
-conda create -n MS2FP python=3.10
+conda create -n MS2FP python=3.11
 conda activate MS2FP
 ```
 Install MS2Fingerprint:
@@ -47,7 +47,7 @@ The examples use the SIRIUS (CSI) models with `fp_size=5000`. For other fingerpr
 ```python
 import torch
 from matchms.importing import load_from_mgf
-from ms2fp import load_model, predict
+from MS2FP import load_model, predict
 
 device = "cuda" if torch.cuda.is_available() else "cpu"
 

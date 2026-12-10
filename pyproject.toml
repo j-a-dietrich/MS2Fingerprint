@@ -9,15 +9,18 @@ description = "Predict chemical fingerprints from MS2 spectra"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
-    "joblib==1.5.1",
-    "matchms==0.26.2",
-    "molmass==2025.4.14",
-    "numpy==1.24.4",
-    "pandas==2.3.1",
-    "rdkit==2023.9.4",
-    "torch==2.3.0",
-    "tqdm==4.67.1",
+    "joblib>=1.3",
+    "matchms>=0.27",
+    "molmass>=2024.10.25",
+    "numpy>=1.26",
+    "pandas>=2.2",
+    "rdkit>=2024.3.5",
+    "torch>=2.4",
+    "tqdm>=4.65",
 ]
 
-[tool.setuptools]
-py-modules = ["ms2fp"]
+[tool.setuptools.packages.find]
+where = ["."]
+include = [
+    "MS2FP*",
+]

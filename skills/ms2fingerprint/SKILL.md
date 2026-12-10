@@ -1,6 +1,6 @@
 ---
 name: ms2fingerprint
-description: Predict molecular fingerprints (SIRIUS/CSI, MACCS, Morgan) from tandem mass spectrometry (MS2) spectra with the MS2Fingerprint Python package (ms2fp). Use this skill whenever the user wants fingerprints from MS/MS data or .mgf files, asks to install or run MS2Fingerprint, or is working on metabolite or small-molecule annotation where predicting structural fingerprints from spectra would help, even if they don't name the tool.
+description: Predict molecular fingerprints (SIRIUS/CSI, MACCS, Morgan) from tandem mass spectrometry (MS2) spectra with the MS2Fingerprint package, and optionally predict in vitro toxicity from them with MLinvitroTox. Use whenever the user wants fingerprints from MS/MS data or .mgf files, asks to install or run MS2Fingerprint, wants toxicity/hazard predictions for unknown features, or is working on small-molecule annotation where structural fingerprints from spectra would help, even if they don't name the tool.
 ---
 
 # MS2Fingerprint
@@ -9,19 +9,22 @@ MS2Fingerprint predicts chemical fingerprints from MS2 spectra, using substructu
 
 Repository: https://github.com/j-a-dietrich/MS2Fingerprint
 
-## Installation
+## Setup
 
-Check whether `ms2fp` already imports before installing.
+Check first whether it is installed (it is in the shared MEDUSA environment):
 
 ```bash
-conda create -n MS2FP python=3.10
-conda activate MS2FP
-git clone https://github.com/j-a-dietrich/MS2Fingerprint
-cd MS2Fingerprint
-pip install -e .
+python -c "from MS2FP import load_model, predict"
 ```
 
-Model weights are not part of the install steps. Download the needed model from https://zenodo.org/records/24970820 and place it in `ms2_models/`.
+Otherwise:
+
+```bash
+git clone https://github.com/j-a-dietrich/MS2Fingerprint
+pip install -e MS2Fingerprint
+```
+
+Model weights are not part of the install. Download the needed model from https://zenodo.org/records/24970820 and place it in `ms2_models/`.
 
 ## Choose a model
 
@@ -40,7 +43,7 @@ Second, the input type:
 | Mass | peaks, precursor m/z, charge | 2 |
 | Formula | peaks, precursor m/z, charge, neutral molecular formula | 3 |
 
-Use the formula model when a molecular formula is available for the spectrum (e.g. from SIRIUS, MSBuddy, MIST-CF, or by user). Otherwise use the mass model. Never make up a formula.
+Use the formula model when a molecular formula is available for the spectrum (e.g. from SIRIUS, MSBuddy, MIST-CF, or the user). Otherwise use the mass model. Never make up a formula.
 
 The CSI files are `ms2fp_mass_csi.pt` and `ms2fp_formula_csi.pt`. For other types, list `ms2_models/` to get the exact file name instead of guessing it, and pass the matching `fp_size` to `load_model`.
 
@@ -48,12 +51,12 @@ The CSI files are `ms2fp_mass_csi.pt` and `ms2fp_formula_csi.pt`. For other type
 
 ### Load spectra
 
-Every spectrum needs a precursor m/z and a charge. The examples key results by `feature_id`, so it must be present and unique. Otherwise results silently overwrite each other.
+Every spectrum needs a precursor m/z and a charge. The examples key results by `feature_id`, so it must be present and unique; otherwise results silently overwrite each other.
 
 ```python
 import torch
 from matchms.importing import load_from_mgf
-from ms2fp import load_model, predict
+from MS2FP import load_model, predict
 
 device = "cuda" if torch.cuda.is_available() else "cpu"
 spectra = list(load_from_mgf("my_spectra.mgf"))
@@ -95,8 +98,30 @@ Spectra without a formula are skipped, so report how many were left out.
 
 ### Binary fingerprints
 
-`predict` output is a set of per-bit probabilities. Threshold at 0.5 for binary fingerprints:
+`predict` returns one probability per bit (only the 60 most intense peaks are used). Threshold at 0.5 for binary fingerprints:
 
 ```python
 mass_fps = {fid: probs >= 0.5 for fid, probs in mass_probs.items()}
 ```
+
+## Toxicity predictions with MLinvitroTox (CSI fingerprints only)
+
+MLinvitroTox predicts activity in ~490 ToxCast/Tox21 assays from SIRIUS/CSI fingerprints. It needs the `.itox` model and the CSI bit definitions (`csi_version.csv`, column `absoluteIndex`); `pip install MLinvitroTox toml` if it is not installed.
+
+```python
+import numpy as np, pandas as pd
+from mlinvitrotox.utils.model import Model
+
+tox = Model()
+tox.load("mlinvitrotox_model.itox")
+bits = [str(i).zfill(4) for i in pd.read_csv("csi_version.csv", sep="\t")["absoluteIndex"]]
+train_cols = [c for c in tox.df_truefps.columns if c != "DTXSID"]
+
+fps = pd.DataFrame(np.array([p >= 0.5 for p in mass_probs.values()]).astype(int), columns=bits)
+fps = fps.reindex(columns=train_cols, fill_value=0)       # column order of the training data
+fps.index = [str(fid) for fid in mass_probs]
+
+pred = tox.predict(fps)    # one row per feature x assay: aeid, chem_id, prediction, probability, MechanisticTarget, ...
+```
+
+This takes about 3 s per feature. Summarize per feature (number of active assays, most frequent `MechanisticTarget`). The predictions are made from *predicted* fingerprints of unidentified features: use them to rank features, not as toxicity findings.
